@@ -5,10 +5,21 @@ export async function POST(req: Request) {
   const { userId } = await auth();
   if (!userId) return new Response('Unauthorized', { status: 401 });
 
-  const { productId } = await req.json();
-  const validProducts = [process.env.DODO_PRODUCT_SOLO, process.env.DODO_PRODUCT_PRO];
-  if (!validProducts.includes(productId)) {
-    return new Response('Invalid product', { status: 400 });
+  if (!process.env.DODO_PAYMENTS_API_KEY) {
+    return new Response('Billing is not configured yet', { status: 503 });
+  }
+
+  // Client sends the plan; the product id is resolved server-side so the client
+  // can never inject an arbitrary product.
+  const { plan } = await req.json();
+  const productId =
+    plan === 'pro'
+      ? process.env.DODO_PRODUCT_PRO
+      : plan === 'solo'
+        ? process.env.DODO_PRODUCT_SOLO
+        : null;
+  if (!productId) {
+    return new Response('Invalid plan', { status: 400 });
   }
 
   // Create a Dodo checkout session via their REST API.

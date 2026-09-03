@@ -1,24 +1,28 @@
 import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
-import { getUserWorkspaces } from '@/lib/workspace';
+import { getUserWorkspaces, primaryWorkspaceId } from '@/lib/workspace';
 import { db, updates } from '@/lib/db';
-import { eq, desc } from 'drizzle-orm';
+import { inArray, desc } from 'drizzle-orm';
 import Link from 'next/link';
 
 export default async function DashboardPage() {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  const workspaceList = await getUserWorkspaces();
+  // Fetch the workspace and its updates concurrently — the updates query keys
+  // off a subquery for the user's workspace, so it doesn't wait on the first.
+  const [workspaceList, recentUpdates] = await Promise.all([
+    getUserWorkspaces(userId),
+    db.query.updates.findMany({
+      where: inArray(updates.workspaceId, primaryWorkspaceId(userId)),
+      orderBy: [desc(updates.period)],
+      limit: 6,
+    }),
+  ]);
+
   if (workspaceList.length === 0) redirect('/onboarding');
 
   const ws = workspaceList[0];
-
-  const recentUpdates = await db.query.updates.findMany({
-    where: eq(updates.workspaceId, ws.id),
-    orderBy: [desc(updates.period)],
-    limit: 6,
-  });
 
   return (
     <div className="max-w-3xl mx-auto py-10 px-4">

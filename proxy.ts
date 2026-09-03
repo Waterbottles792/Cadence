@@ -6,10 +6,12 @@ const isPublic = createRouteMatcher([
   '/sign-in(.*)',
   '/sign-up(.*)',
   '/pricing',
-  '/api/webhooks(.*)',  // webhooks must never require a session
+  '/sponsor',
+  '/privacy',
+  '/terms',
+  '/api/webhooks(.*)',
 ]);
 
-// Routes that need auth but NOT a paid plan
 const isFreeAuthed = createRouteMatcher([
   '/onboarding(.*)',
   '/billing(.*)',
@@ -25,12 +27,9 @@ export default clerkMiddleware(async (auth, req) => {
 
   if (isFreeAuthed(req)) return NextResponse.next();
 
-  // For /app/* routes: entitlement is checked in the layout server component,
-  // not here — keep the edge middleware fast by avoiding a DB round-trip.
-  // The layout reads subscriptions.status from Postgres and redirects to /billing if inactive.
   return NextResponse.next();
 });
 
 export const config = {
-  matcher: ['/((?!_next|.*\\..*).*)', '/(api|trpc)(.*)'],
+  matcher: ['/((?!_next|.*\\..*).*)', '/(api|trpc)(.*)', '/__clerk/:path*'],
 };

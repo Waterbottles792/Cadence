@@ -29,6 +29,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+dev-server.log
 
 # env files
 .env*
@@ -39,6 +40,14 @@ yarn-error.log*
 
 # vercel
 .vercel
+
+# AI agent tooling / auto-generated
+/.agents
+/.cursor
+/.devin
+/.claude
+/AGENTS.md
+/CLAUDE.md
 
 # typescript
 *.tsbuildinfo

@@ -14,7 +14,6 @@ const PLANS = [
       'Unlimited recipients',
       'Open rate tracking',
     ],
-    productEnv: 'DODO_PRODUCT_SOLO',
   },
   {
     id: 'pro',
@@ -26,29 +25,31 @@ const PLANS = [
       'Update archive link',
       'Priority support',
     ],
-    productEnv: 'DODO_PRODUCT_PRO',
   },
 ];
 
 export default function BillingPage() {
   const [loading, setLoading] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   async function handleCheckout(planId: string) {
     setLoading(planId);
-    const productId =
-      planId === 'pro'
-        ? process.env.NEXT_PUBLIC_DODO_PRODUCT_PRO
-        : process.env.NEXT_PUBLIC_DODO_PRODUCT_SOLO;
+    setError('');
 
     const res = await fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productId }),
+      body: JSON.stringify({ plan: planId }),
     });
 
     if (!res.ok) {
       setLoading(null);
-      alert('Something went wrong. Please try again.');
+      const msg = await res.text().catch(() => '');
+      setError(
+        res.status === 503
+          ? 'Billing isn’t set up yet. Add your Dodo Payments keys to enable checkout.'
+          : msg || 'Something went wrong. Please try again.',
+      );
       return;
     }
 
@@ -93,6 +94,10 @@ export default function BillingPage() {
             </div>
           ))}
         </div>
+
+        {error && (
+          <p className="text-center text-sm text-red-600 mt-6">{error}</p>
+        )}
 
         <p className="text-center text-xs text-gray-400 mt-6">
           Billed by Dodo Payments. Cancel anytime. No refunds on partial months.

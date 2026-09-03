@@ -7,7 +7,6 @@ const STAGES = ['pre-seed', 'seed', 'series-a'] as const;
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [step, setStep] = useState<'workspace' | 'done'>('workspace');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -23,19 +22,26 @@ export default function OnboardingPage() {
     setLoading(true);
     setError('');
 
-    const res = await fetch('/api/workspaces', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    });
+    try {
+      const res = await fetch('/api/workspaces', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
 
-    if (!res.ok) {
-      setError('Something went wrong. Try again.');
+      if (!res.ok) {
+        const msg = await res.text().catch(() => '');
+        setError(msg || 'Something went wrong. Try again.');
+        setLoading(false);
+        return;
+      }
+
+      router.push('/dashboard');
+      router.refresh();
+    } catch {
+      setError('Network error — could not reach the server. Try again.');
       setLoading(false);
-      return;
     }
-
-    router.push('/dashboard');
   }
 
   return (

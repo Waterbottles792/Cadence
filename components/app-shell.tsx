@@ -1,5 +1,5 @@
-import { UserButton } from '@clerk/nextjs';
 import Link from 'next/link';
+import UserMenu from './user-menu';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -22,7 +22,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <Link href="/settings" className="text-sm text-gray-500 hover:text-gray-900 transition">
               Settings
             </Link>
-            <UserButton />
+            <UserMenu />
           </nav>
         </div>
       </header>

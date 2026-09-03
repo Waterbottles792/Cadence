@@ -1,6 +1,13 @@
 import Link from 'next/link';
+import { auth } from '@clerk/nextjs/server';
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const { userId } = await auth();
+  const isSignedIn = !!userId;
+
+  // Signed-in users go straight into the app; signed-out users go to auth.
+  const primaryCtaHref = isSignedIn ? '/dashboard' : '/sign-up';
+
   return (
     <div className="min-h-screen bg-white">
       {/* Nav */}
@@ -11,18 +18,29 @@ export default function LandingPage() {
             <Link href="/pricing" className="text-sm text-gray-500 hover:text-gray-900">
               Pricing
             </Link>
-            <Link
-              href="/sign-in"
-              className="text-sm text-gray-500 hover:text-gray-900"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/sign-up"
-              className="text-sm bg-gray-900 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition"
-            >
-              Get started
-            </Link>
+            {isSignedIn ? (
+              <Link
+                href="/dashboard"
+                className="text-sm bg-gray-900 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition"
+              >
+                Go to dashboard
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/sign-in"
+                  className="text-sm text-gray-500 hover:text-gray-900"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/sign-up"
+                  className="text-sm bg-gray-900 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition"
+                >
+                  Get started
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -38,10 +56,10 @@ export default function LandingPage() {
         </p>
         <div className="mt-8 flex items-center justify-center gap-3">
           <Link
-            href="/sign-up"
+            href={primaryCtaHref}
             className="bg-gray-900 text-white px-6 py-3 rounded-xl text-sm font-medium hover:bg-gray-700 transition"
           >
-            Generate your first draft free
+            {isSignedIn ? 'Go to your dashboard' : 'Generate your first draft free'}
           </Link>
           <Link
             href="/pricing"
@@ -50,7 +68,9 @@ export default function LandingPage() {
             See pricing →
           </Link>
         </div>
-        <p className="mt-4 text-xs text-gray-400">No card required to see your first draft.</p>
+        <p className="mt-4 text-xs text-gray-400">
+          {isSignedIn ? "You're signed in." : 'No card required to see your first draft.'}
+        </p>
       </section>
 
       {/* Social proof / problem */}

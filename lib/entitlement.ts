@@ -12,6 +12,13 @@ export async function getEntitlement(): Promise<Entitlement> {
   const { userId } = await auth();
   if (!userId) return { active: false, plan: null, reason: 'unauthenticated' };
 
+  // Local-dev bypass: set DEV_BYPASS_PAYWALL=true in .env.local to test paid
+  // features without a real subscription. Hard-guarded to non-production so it
+  // can never accidentally unlock a deployed app.
+  if (process.env.NODE_ENV !== 'production' && process.env.DEV_BYPASS_PAYWALL === 'true') {
+    return { active: true, plan: 'pro' };
+  }
+
   const sub = await db.query.subscriptions.findFirst({
     where: eq(subscriptions.clerkUserId, userId),
   });

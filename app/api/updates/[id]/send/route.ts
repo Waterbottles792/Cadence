@@ -39,39 +39,61 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   const fromName = process.env.EMAIL_FROM_NAME || ws.name;
-  const fromDomain = process.env.EMAIL_FROM_DOMAIN || 'updates.example.com';
+  const domain = process.env.EMAIL_FROM_DOMAIN;
+  // Use a verified custom domain if one is configured; otherwise fall back to
+  // Resend's shared testing sender, which needs no domain verification. Note:
+  // onboarding@resend.dev only delivers to the email that owns the Resend key.
+  const isRealDomain = !!domain && !/example|yourdomain/i.test(domain);
+  const from = isRealDomain
+    ? `${fromName} <noreply@${domain}>`
+    : `${fromName} <onboarding@resend.dev>`;
   const subject = update.subject || `${ws.name} — ${update.period} Update`;
 
   // Batch send via Resend; track each resendId for open tracking
   const results: Array<{ recipientId: string; resendId: string | null }> = [];
+  const errors: string[] = [];
 
   for (const recipient of activeRecipients) {
     try {
-      const { data } = await resend.emails.send({
-        from: `${fromName} <noreply@${fromDomain}>`,
+      const { data, error } = await resend.emails.send({
+        from,
         replyTo: undefined, // TODO: set to founder's real email in settings
         to: [recipient.email],
         subject,
         html: update.bodyHtml,
       });
-      results.push({ recipientId: recipient.id, resendId: data?.id ?? null });
-    } catch {
+      if (error) {
+        errors.push(`${recipient.email}: ${error.message}`);
+        results.push({ recipientId: recipient.id, resendId: null });
+      } else {
+        results.push({ recipientId: recipient.id, resendId: data?.id ?? null });
+      }
+    } catch (e) {
+      errors.push(`${recipient.email}: ${e instanceof Error ? e.message : 'send failed'}`);
       results.push({ recipientId: recipient.id, resendId: null });
     }
   }
 
-  // Record deliveries
-  if (results.length > 0) {
-    await db.insert(deliveries).values(
-      results.map((r) => ({
-        updateId: update.id,
-        recipientId: r.recipientId,
-        resendId: r.resendId,
-      })),
+  const sentCount = results.filter((r) => r.resendId).length;
+
+  // If every send failed, don't mark the update as sent — surface why.
+  if (sentCount === 0) {
+    return Response.json(
+      { error: 'All sends failed', details: errors },
+      { status: 502 },
     );
   }
 
+  // Record deliveries
+  await db.insert(deliveries).values(
+    results.map((r) => ({
+      updateId: update.id,
+      recipientId: r.recipientId,
+      resendId: r.resendId,
+    })),
+  );
+
   await db.update(updates).set({ status: 'sent', sentAt: new Date() }).where(eq(updates.id, id));
 
-  return new Response('ok', { status: 200 });
+  return Response.json({ sent: sentCount, failed: errors.length, errors });
 }

@@ -7,7 +7,7 @@ export default async function MetricsPage() {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  const workspaces = await getUserWorkspaces();
+  const workspaces = await getUserWorkspaces(userId);
   if (workspaces.length === 0) redirect('/onboarding');
 
   const ws = workspaces[0];

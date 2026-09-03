@@ -1,7 +1,7 @@
 import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { getUserWorkspaces } from '@/lib/workspace';
-import { UserButton } from '@clerk/nextjs';
+import UserMenu from '@/components/user-menu';
 import Link from 'next/link';
 
 export default async function SettingsPage() {
@@ -44,7 +44,7 @@ export default async function SettingsPage() {
           <h2 className="text-sm font-semibold text-gray-700 mb-4">Account</h2>
           <div className="flex items-center justify-between">
             <p className="text-sm text-gray-500">Manage your Clerk profile, email, and password.</p>
-            <UserButton />
+            <UserMenu />
           </div>
         </section>
 
