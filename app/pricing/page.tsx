@@ -1,0 +1,101 @@
+import Link from 'next/link';
+
+const PLANS = [
+  {
+    name: 'Free',
+    price: '$0',
+    note: 'No card required',
+    features: ['1 update', 'Manual metrics only', 'Cadence watermark in footer'],
+    cta: 'Get started free',
+    href: '/sign-up',
+    highlight: false,
+  },
+  {
+    name: 'Solo',
+    price: '$19/mo',
+    note: 'or $190/yr — 2 months free',
+    features: [
+      '1 workspace',
+      'Stripe + GA4 integrations',
+      'Unlimited recipients',
+      'Open rate tracking',
+      'Update archive',
+    ],
+    cta: 'Start Solo',
+    href: '/sign-up?plan=solo',
+    highlight: true,
+  },
+  {
+    name: 'Pro',
+    price: '$39/mo',
+    note: 'or $390/yr — 2 months free',
+    features: [
+      '3 workspaces',
+      'Custom sending domain',
+      'Shareable archive link',
+      'Priority support',
+      'Everything in Solo',
+    ],
+    cta: 'Start Pro',
+    href: '/sign-up?plan=pro',
+    highlight: false,
+  },
+];
+
+export default function PricingPage() {
+  return (
+    <div className="min-h-screen bg-white px-4 py-20">
+      <div className="max-w-4xl mx-auto">
+        <div className="text-center mb-12">
+          <h1 className="text-3xl font-semibold text-gray-900">Simple pricing</h1>
+          <p className="text-gray-500 mt-2 text-sm">
+            Charged in USD. Cancel any time. Powered by Dodo Payments.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {PLANS.map((plan) => (
+            <div
+              key={plan.name}
+              className={`rounded-2xl border p-6 flex flex-col ${
+                plan.highlight
+                  ? 'border-gray-900 shadow-md'
+                  : 'border-gray-100'
+              }`}
+            >
+              {plan.highlight && (
+                <span className="text-xs bg-gray-900 text-white px-2 py-0.5 rounded-full self-start mb-3 font-medium">
+                  Most popular
+                </span>
+              )}
+              <h2 className="text-lg font-semibold text-gray-900">{plan.name}</h2>
+              <p className="text-2xl font-bold text-gray-900 mt-1">{plan.price}</p>
+              <p className="text-xs text-gray-400 mb-5">{plan.note}</p>
+              <ul className="space-y-2 flex-1 mb-6">
+                {plan.features.map((f) => (
+                  <li key={f} className="text-sm text-gray-600 flex gap-2">
+                    <span className="text-green-500 flex-shrink-0">✓</span> {f}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href={plan.href}
+                className={`text-center py-2.5 rounded-lg text-sm font-medium transition ${
+                  plan.highlight
+                    ? 'bg-gray-900 text-white hover:bg-gray-700'
+                    : 'border border-gray-200 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {plan.cta}
+              </Link>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-center text-xs text-gray-400 mt-8">
+          Prices are in USD. The 4% Dodo fee is included in the prices above — no hidden charges.
+        </p>
+      </div>
+    </div>
+  );
+}
