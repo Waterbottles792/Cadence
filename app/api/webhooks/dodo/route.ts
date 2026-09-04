@@ -1,5 +1,5 @@
 import { db, subscriptions, processedWebhooks } from '@/lib/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { clerkClient } from '@clerk/nextjs/server';
 import crypto from 'crypto';
 
@@ -34,11 +34,15 @@ async function setSubscription(clerkUserId: string, data: {
   currentPeriodEnd?: Date;
   plan?: string;
   cancelAtPeriodEnd?: boolean;
+  markStarted?: boolean; // stamp started_at once, on first activation
 }) {
   const { status, dodoSubscriptionId, dodoCustomerId, currentPeriodEnd, plan, cancelAtPeriodEnd } = data;
   await db
     .insert(subscriptions)
-    .values({ clerkUserId, status, dodoSubscriptionId, dodoCustomerId, currentPeriodEnd, plan, cancelAtPeriodEnd })
+    .values({
+      clerkUserId, status, dodoSubscriptionId, dodoCustomerId, currentPeriodEnd, plan, cancelAtPeriodEnd,
+      startedAt: data.markStarted ? new Date() : undefined,
+    })
     .onConflictDoUpdate({
       target: subscriptions.clerkUserId,
       set: {
@@ -48,6 +52,8 @@ async function setSubscription(clerkUserId: string, data: {
         ...(data.currentPeriodEnd && { currentPeriodEnd: data.currentPeriodEnd }),
         ...(data.plan && { plan: data.plan }),
         ...(data.cancelAtPeriodEnd !== undefined && { cancelAtPeriodEnd: data.cancelAtPeriodEnd }),
+        // Only stamp started_at the first time it activates.
+        ...(data.markStarted && { startedAt: sql`coalesce(${subscriptions.startedAt}, now())` }),
         updatedAt: new Date(),
       },
     });
@@ -95,6 +101,7 @@ export async function POST(req: Request) {
         dodoCustomerId: event.data.customer?.customer_id,
         currentPeriodEnd: nextBilling && !isNaN(nextBilling.getTime()) ? nextBilling : undefined,
         plan: event.data.product_id === process.env.DODO_PRODUCT_PRO ? 'pro' : 'solo',
+        markStarted: true,
       });
       await syncToClerkMetadata(clerkUserId, event.data.product_id === process.env.DODO_PRODUCT_PRO ? 'pro' : 'solo');
       break;

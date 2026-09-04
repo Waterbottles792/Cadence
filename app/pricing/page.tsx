@@ -102,6 +102,10 @@ export default async function PricingPage() {
         <p className="text-center text-xs text-gray-400 mt-8">
           Prices are in USD. The 4% Dodo fee is included in the prices above — no hidden charges.
         </p>
+        <p className="text-center text-sm text-gray-500 mt-3">
+          <strong className="text-gray-700">On Solo?</strong> Upgrade to Pro within your first 5 days for just the
+          $20 difference. After 5 days, upgrading is the full $39/mo.
+        </p>
 
         <div className="mt-12 rounded-2xl border border-gray-100 bg-gray-50 p-6 text-center">
           <h2 className="text-base font-semibold text-gray-900">Just want to support the project?</h2>

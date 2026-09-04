@@ -41,6 +41,7 @@ export const subscriptions = pgTable('subscriptions', {
   plan:               text('plan'),            // 'solo' | 'pro'
   currentPeriodEnd:   timestamp('current_period_end', { withTimezone: true }),
   cancelAtPeriodEnd:  boolean('cancel_at_period_end').default(false),
+  startedAt:          timestamp('started_at', { withTimezone: true }), // first activation
   updatedAt:          timestamp('updated_at', { withTimezone: true }).default(sql`now()`),
 });
 
