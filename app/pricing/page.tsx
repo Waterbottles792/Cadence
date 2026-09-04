@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { auth } from '@clerk/nextjs/server';
 
 const PLANS = [
   {
@@ -42,7 +43,13 @@ const PLANS = [
   },
 ];
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const { userId } = await auth();
+  const isSignedIn = !!userId;
+  // Signed-in users go straight to billing/checkout; signed-out to sign-up.
+  const hrefFor = (plan: { name: string; href: string }) =>
+    plan.name === 'Free' ? (isSignedIn ? '/dashboard' : '/sign-up') : isSignedIn ? '/billing' : plan.href;
+
   return (
     <div className="min-h-screen bg-white px-4 py-20">
       <div className="max-w-4xl mx-auto">
@@ -79,7 +86,7 @@ export default function PricingPage() {
                 ))}
               </ul>
               <Link
-                href={plan.href}
+                href={hrefFor(plan)}
                 className={`text-center py-2.5 rounded-lg text-sm font-medium transition ${
                   plan.highlight
                     ? 'bg-gray-900 text-white hover:bg-gray-700'
