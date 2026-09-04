@@ -34,12 +34,16 @@ ready." Wires up the daily Vercel cron (currently a stub).
 - [ ] cron/remind: email founder that a draft is ready
 - [ ] Manual "run now" trigger for testing
 
-## 4. Real Dodo billing  ← **IN PROGRESS**
+## 4. Real Dodo billing  ← **DONE (test mode)**
 Turn the paywall into real payments (checkout → subscription → unlock).
-Needs a Dodo account (products + API keys); KYC can delay onboarding.
-- [ ] Dodo account + Solo/Pro products + keys (test mode)
-- [ ] Checkout button → Dodo hosted checkout
-- [ ] Webhook: subscription.active/renewed/cancelled → subscriptions table
-- [ ] Verify Dodo API/webhook field names against real responses
-- [ ] Turn off DEV_BYPASS_PAYWALL; enforce for real
-- [ ] Go-live: complete Dodo KYC, switch test_mode → live_mode + live keys
+- [x] Dodo account + Solo/Pro products + keys (test mode)
+- [x] Checkout button → Dodo hosted checkout (/checkouts session)
+- [x] Webhook: subscription.active/renewed → subscriptions table (verified in DB)
+- [x] Verified Dodo API/webhook field names against real responses
+- [x] Paywall enforced in prod (DEV_BYPASS_PAYWALL is non-prod only)
+
+### Dodo go-live checklist (before real customers)
+- [ ] Complete Dodo KYC / business verification (the "Verification" tab)
+- [ ] Switch DODO_PAYMENTS_ENVIRONMENT=live_mode + live API/webhook keys
+- [ ] Recreate Solo/Pro products in live mode; update product id env vars
+- [ ] Point the live webhook at the production URL
