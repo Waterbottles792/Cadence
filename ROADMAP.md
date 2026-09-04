@@ -4,13 +4,14 @@ Temporary planning doc. Delete once these are shipped.
 
 Status of the four candidate features (picked 2026-09):
 
-## 1. Better metrics + Stripe import  ← **DOING FIRST**
+## 1. Better metrics + Stripe import  ← **IN PROGRESS**
 Improve metric entry (named metrics, units, history, prefill from last month)
 and auto-pull MRR / active users from Stripe so founders don't type numbers by
 hand. Foundational for the "connect once" promise.
-- [ ] Nicer manual metric entry (add/remove rows, units, prefill last month)
-- [ ] Show saved metrics for the current period + history
-- [ ] Stripe Connect (read-only) — pull MRR / active customers (needs Stripe keys)
+- [x] Nicer manual metric entry (prefill last month, show previous value)
+- [x] Show saved metrics for the current period ("Saved" badge)
+- [x] Option A: paste read-only Stripe key → sync MRR + active subscriptions
+- [ ] Option B: Stripe Connect OAuth (customers connect their own Stripe)
 
 ## 2. Open tracking + analytics
 Track which investors open updates; show real open rates on the dashboard.

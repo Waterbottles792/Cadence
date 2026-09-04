@@ -1,8 +1,9 @@
 import { auth } from '@clerk/nextjs/server';
-import { db, workspaces, updates, metricSnapshots } from '@/lib/db';
+import { db, workspaces, updates } from '@/lib/db';
 import { eq, and, desc } from 'drizzle-orm';
 import { requirePaid } from '@/lib/entitlement';
 import { generateDraft } from '@/lib/generation';
+import { getLatestPeriodMetrics } from '@/lib/metrics';
 import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
@@ -22,15 +23,9 @@ export async function POST(req: Request) {
   });
   if (!ws) return new Response('Not found', { status: 404 });
 
-  const snapshots = await db.query.metricSnapshots.findMany({
-    where: eq(metricSnapshots.workspaceId, workspaceId),
-    orderBy: [desc(metricSnapshots.period)],
-    limit: 2,
-  });
-
-  const [currentSnap, previousSnap] = snapshots;
-  const currentMetrics = (currentSnap?.metrics as Record<string, { value: number; unit?: string }>) ?? {};
-  const previousMetrics = (previousSnap?.metrics as Record<string, { value: number; unit?: string }>) ?? {};
+  const periodsMetrics = await getLatestPeriodMetrics(workspaceId, 2);
+  const currentMetrics = periodsMetrics[0]?.metrics ?? {};
+  const previousMetrics = periodsMetrics[1]?.metrics ?? {};
 
   // Get previous update body for narrative continuity
   const prevUpdate = await db.query.updates.findFirst({

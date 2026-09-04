@@ -1,11 +1,10 @@
 import { auth } from '@clerk/nextjs/server';
-import { db, workspaces, updates, metricSnapshots } from '@/lib/db';
+import { db, workspaces, updates } from '@/lib/db';
 import { eq, and, desc } from 'drizzle-orm';
 import { requirePaid } from '@/lib/entitlement';
 import { generateDraft } from '@/lib/generation';
+import { getLatestPeriodMetrics } from '@/lib/metrics';
 import { NextResponse } from 'next/server';
-
-type Metrics = Record<string, { value: number; unit?: string }>;
 
 // Re-runs generation for an existing draft using its saved founder inputs and
 // the latest metrics, overwriting the body. Unsent drafts only.
@@ -30,14 +29,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!ws) return new Response('Forbidden', { status: 403 });
   if (update.status === 'sent') return new Response('Already sent', { status: 409 });
 
-  const snapshots = await db.query.metricSnapshots.findMany({
-    where: eq(metricSnapshots.workspaceId, ws.id),
-    orderBy: [desc(metricSnapshots.period)],
-    limit: 2,
-  });
-  const [currentSnap, previousSnap] = snapshots;
-  const currentMetrics = (currentSnap?.metrics as Metrics) ?? {};
-  const previousMetrics = (previousSnap?.metrics as Metrics) ?? {};
+  const periodsMetrics = await getLatestPeriodMetrics(ws.id, 2);
+  const currentMetrics = periodsMetrics[0]?.metrics ?? {};
+  const previousMetrics = periodsMetrics[1]?.metrics ?? {};
 
   const prevUpdate = await db.query.updates.findFirst({
     where: and(eq(updates.workspaceId, ws.id), eq(updates.status, 'sent')),

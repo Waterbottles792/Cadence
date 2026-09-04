@@ -1,29 +1,21 @@
 import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
-import { getUserWorkspaces, primaryWorkspaceId } from '@/lib/workspace';
-import { db, metricSnapshots } from '@/lib/db';
-import { inArray, desc } from 'drizzle-orm';
+import { getUserWorkspaces } from '@/lib/workspace';
+import { getLatestPeriodMetrics } from '@/lib/metrics';
 import NewUpdateForm from './new-update-form';
 
 export default async function NewUpdatePage() {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  // Fetch workspace and latest snapshots concurrently (one round-trip instead of two).
-  const [workspaceList, snapshots] = await Promise.all([
-    getUserWorkspaces(userId),
-    db.query.metricSnapshots.findMany({
-      where: inArray(metricSnapshots.workspaceId, primaryWorkspaceId(userId)),
-      orderBy: [desc(metricSnapshots.period)],
-      limit: 2,
-    }),
-  ]);
-
+  const workspaceList = await getUserWorkspaces(userId);
   if (workspaceList.length === 0) redirect('/onboarding');
-
   const ws = workspaceList[0];
 
-  const [current, previous] = snapshots;
+  // Merge all metric sources (manual + stripe) per period; newest two periods.
+  const periodsMetrics = await getLatestPeriodMetrics(ws.id, 2);
+  const current = periodsMetrics[0]?.metrics ?? {};
+  const hasPreviousMetrics = periodsMetrics.length > 1;
 
   return (
     <div className="max-w-2xl mx-auto py-10 px-4">
@@ -33,8 +25,8 @@ export default async function NewUpdatePage() {
       </p>
       <NewUpdateForm
         workspaceId={ws.id}
-        currentMetrics={(current?.metrics as Record<string, { value: number; unit?: string }>) ?? {}}
-        hasPreviousMetrics={!!previous}
+        currentMetrics={current}
+        hasPreviousMetrics={hasPreviousMetrics}
       />
     </div>
   );

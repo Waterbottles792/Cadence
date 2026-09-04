@@ -1,17 +1,24 @@
 import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import { getUserWorkspaces } from '@/lib/workspace';
+import { db, integrations } from '@/lib/db';
+import { eq, and } from 'drizzle-orm';
 import UserMenu from '@/components/user-menu';
+import StripeConnect from './stripe-connect';
 import Link from 'next/link';
 
 export default async function SettingsPage() {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  const workspaceList = await getUserWorkspaces();
+  const workspaceList = await getUserWorkspaces(userId);
   if (workspaceList.length === 0) redirect('/onboarding');
 
   const ws = workspaceList[0];
+
+  const stripeIntegration = await db.query.integrations.findFirst({
+    where: and(eq(integrations.workspaceId, ws.id), eq(integrations.provider, 'stripe')),
+  });
 
   return (
     <div className="max-w-3xl mx-auto py-10 px-4">
@@ -38,6 +45,18 @@ export default async function SettingsPage() {
               <dd className="text-gray-900">{ws.timezone}</dd>
             </div>
           </dl>
+        </section>
+
+        <section className="bg-white rounded-xl border border-gray-100 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-gray-700">Stripe integration</h2>
+            <span className="text-xs text-gray-400">Auto-fill MRR &amp; active subscriptions</span>
+          </div>
+          <StripeConnect
+            workspaceId={ws.id}
+            connected={stripeIntegration?.status === 'active' && !!stripeIntegration?.accessTokenEnc}
+            lastSyncedAt={stripeIntegration?.lastSyncedAt ? stripeIntegration.lastSyncedAt.toISOString() : null}
+          />
         </section>
 
         <section className="bg-white rounded-xl border border-gray-100 p-6">
