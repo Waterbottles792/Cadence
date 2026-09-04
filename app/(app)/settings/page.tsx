@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
-import { getUserWorkspaces } from '@/lib/workspace';
+import { getActiveWorkspace } from '@/lib/workspace';
 import { db, integrations } from '@/lib/db';
 import { eq, and } from 'drizzle-orm';
 import UserMenu from '@/components/user-menu';
@@ -17,10 +17,8 @@ export default async function SettingsPage({
 
   const { stripe: stripeNotice } = await searchParams;
 
-  const workspaceList = await getUserWorkspaces(userId);
-  if (workspaceList.length === 0) redirect('/onboarding');
-
-  const ws = workspaceList[0];
+  const ws = await getActiveWorkspace(userId);
+  if (!ws) redirect('/onboarding');
 
   const stripeIntegration = await db.query.integrations.findFirst({
     where: and(eq(integrations.workspaceId, ws.id), eq(integrations.provider, 'stripe')),

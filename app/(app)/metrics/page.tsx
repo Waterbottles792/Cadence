@@ -1,8 +1,8 @@
 import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
-import { getUserWorkspaces, primaryWorkspaceId } from '@/lib/workspace';
+import { getActiveWorkspace } from '@/lib/workspace';
 import { db, metricSnapshots } from '@/lib/db';
-import { inArray, desc } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
 import ManualMetricForm from './manual-metric-form';
 
 type MetricMap = Record<string, { value: number; unit?: string }>;
@@ -16,17 +16,14 @@ export default async function MetricsPage() {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  const [workspaces, snapshots] = await Promise.all([
-    getUserWorkspaces(userId),
-    db.query.metricSnapshots.findMany({
-      where: inArray(metricSnapshots.workspaceId, primaryWorkspaceId(userId)),
-      orderBy: [desc(metricSnapshots.period)],
-      limit: 6,
-    }),
-  ]);
+  const ws = await getActiveWorkspace(userId);
+  if (!ws) redirect('/onboarding');
 
-  if (workspaces.length === 0) redirect('/onboarding');
-  const ws = workspaces[0];
+  const snapshots = await db.query.metricSnapshots.findMany({
+    where: eq(metricSnapshots.workspaceId, ws.id),
+    orderBy: [desc(metricSnapshots.period)],
+    limit: 6,
+  });
 
   const period = currentPeriod();
   const savedThisPeriod = snapshots.find((s) => String(s.period) === period);

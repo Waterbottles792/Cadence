@@ -2,6 +2,7 @@ import { auth } from '@clerk/nextjs/server';
 import { db, workspaces } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import { getEntitlement, workspaceLimit } from '@/lib/entitlement';
+import { ACTIVE_WS_COOKIE } from '@/lib/workspace';
 import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
@@ -41,5 +42,8 @@ export async function POST(req: Request) {
     })
     .returning();
 
-  return NextResponse.json(ws, { status: 201 });
+  // Make the new workspace active so the app switches to it immediately.
+  const res = NextResponse.json(ws, { status: 201 });
+  res.cookies.set(ACTIVE_WS_COOKIE, ws.id, { httpOnly: true, sameSite: 'lax', path: '/' });
+  return res;
 }

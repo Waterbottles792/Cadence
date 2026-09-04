@@ -1,6 +1,28 @@
 import { auth } from '@clerk/nextjs/server';
+import { cookies } from 'next/headers';
 import { db, workspaces } from './db';
 import { eq, and, asc } from 'drizzle-orm';
+
+export const ACTIVE_WS_COOKIE = 'cadence_ws';
+
+type Workspace = Awaited<ReturnType<typeof getUserWorkspaces>>[number];
+
+// The user's currently-selected workspace (from the cookie), falling back to
+// their first. Every app page should scope to this so the switcher works.
+export async function getActiveWorkspace(userId: string): Promise<Workspace | null> {
+  const list = await getUserWorkspaces(userId);
+  if (list.length === 0) return null;
+  const selected = (await cookies()).get(ACTIVE_WS_COOKIE)?.value;
+  return list.find((w) => w.id === selected) ?? list[0];
+}
+
+// Returns the full list plus the active one — for the header switcher.
+export async function getWorkspaceContext(userId: string) {
+  const list = await getUserWorkspaces(userId);
+  const selected = (await cookies()).get(ACTIVE_WS_COOKIE)?.value;
+  const active = list.find((w) => w.id === selected) ?? list[0] ?? null;
+  return { list, active };
+}
 
 // Always scope workspace lookups to the authed user — never by ID alone.
 export async function getWorkspaceOrThrow(workspaceId: string) {

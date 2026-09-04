@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
-import { getUserWorkspaces } from '@/lib/workspace';
+import { getActiveWorkspace } from '@/lib/workspace';
 import { getLatestPeriodMetrics } from '@/lib/metrics';
 import NewUpdateForm from './new-update-form';
 
@@ -8,9 +8,8 @@ export default async function NewUpdatePage() {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  const workspaceList = await getUserWorkspaces(userId);
-  if (workspaceList.length === 0) redirect('/onboarding');
-  const ws = workspaceList[0];
+  const ws = await getActiveWorkspace(userId);
+  if (!ws) redirect('/onboarding');
 
   // Merge all metric sources (manual + stripe) per period; newest two periods.
   const periodsMetrics = await getLatestPeriodMetrics(ws.id, 2);
