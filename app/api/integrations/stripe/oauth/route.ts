@@ -10,7 +10,8 @@ export async function GET(req: Request) {
   const { userId } = await auth();
   if (!userId) return new Response('Unauthorized', { status: 401 });
 
-  const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
+  const origin =
+    process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
   const clientId = process.env.STRIPE_CONNECT_CLIENT_ID;
   if (!clientId) return new Response('Stripe Connect not configured', { status: 503 });
 

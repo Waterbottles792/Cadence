@@ -11,7 +11,8 @@ function settingsRedirect(origin: string, status: string) {
 // Stripe redirects here after consent. Exchange the code for the connected
 // account's access token and store it (same encrypted-key path as Option A).
 export async function GET(req: Request) {
-  const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
+  const origin =
+    process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
   const { userId } = await auth();
   if (!userId) return NextResponse.redirect(`${origin}/sign-in`);
 
