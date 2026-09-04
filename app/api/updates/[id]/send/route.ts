@@ -1,7 +1,7 @@
 import { auth } from '@clerk/nextjs/server';
 import { db, updates, workspaces, recipients, deliveries } from '@/lib/db';
-import { eq, and } from 'drizzle-orm';
-import { requirePaid } from '@/lib/entitlement';
+import { eq, and, inArray } from 'drizzle-orm';
+import { getEntitlement, FREE_SEND_LIMIT } from '@/lib/entitlement';
 import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -10,10 +10,26 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { userId } = await auth();
   if (!userId) return new Response('Unauthorized', { status: 401 });
 
-  try {
-    await requirePaid();
-  } catch {
-    return new Response('PAYWALL', { status: 402 });
+  const entitlement = await getEntitlement();
+  if (!entitlement.active) return new Response('PAYWALL', { status: 402 });
+
+  // Free early-adopter tier: allow only FREE_SEND_LIMIT sends total.
+  if (entitlement.earlyAdopter) {
+    const myWorkspaces = await db.query.workspaces.findMany({
+      where: eq(workspaces.clerkUserId, userId),
+      columns: { id: true },
+    });
+    const wsIds = myWorkspaces.map((w) => w.id);
+    const sent = wsIds.length
+      ? await db.query.updates.findMany({
+          where: and(inArray(updates.workspaceId, wsIds), eq(updates.status, 'sent')),
+          columns: { id: true },
+          limit: FREE_SEND_LIMIT + 1,
+        })
+      : [];
+    if (sent.length >= FREE_SEND_LIMIT) {
+      return new Response('FREE_SEND_LIMIT', { status: 402 });
+    }
   }
 
   const { id } = await params;

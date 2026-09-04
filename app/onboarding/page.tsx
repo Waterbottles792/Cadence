@@ -31,7 +31,11 @@ export default function OnboardingPage() {
 
       if (!res.ok) {
         const msg = await res.text().catch(() => '');
-        setError(msg || 'Something went wrong. Try again.');
+        setError(
+          msg === 'WORKSPACE_LIMIT'
+            ? 'You’ve reached your workspace limit. Upgrade to Pro to add more.'
+            : msg || 'Something went wrong. Try again.',
+        );
         setLoading(false);
         return;
       }

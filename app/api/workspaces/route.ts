@@ -1,5 +1,7 @@
 import { auth } from '@clerk/nextjs/server';
 import { db, workspaces } from '@/lib/db';
+import { eq } from 'drizzle-orm';
+import { getEntitlement, workspaceLimit } from '@/lib/entitlement';
 import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
@@ -16,6 +18,16 @@ export async function POST(req: Request) {
   const sendDayNum = parseInt(sendDay, 10);
   if (isNaN(sendDayNum) || sendDayNum < 1 || sendDayNum > 28) {
     return new Response('sendDay must be 1–28', { status: 400 });
+  }
+
+  // Enforce per-plan workspace limit (free/solo = 1, pro = unlimited).
+  const entitlement = await getEntitlement();
+  const existing = await db.query.workspaces.findMany({
+    where: eq(workspaces.clerkUserId, userId),
+    columns: { id: true },
+  });
+  if (existing.length >= workspaceLimit(entitlement)) {
+    return new Response('WORKSPACE_LIMIT', { status: 403 });
   }
 
   const [ws] = await db

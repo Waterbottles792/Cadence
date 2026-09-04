@@ -1,8 +1,18 @@
 import {
   pgTable, uuid, text, integer, boolean, jsonb,
-  timestamp, date, uniqueIndex, index,
+  timestamp, date, uniqueIndex, index, serial,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+
+// ─── Members ────────────────────────────────────────────────────────────────
+// One row per user, in signup order. `seq` drives the launch promo tiers
+// (first N users free, next M discounted).
+
+export const members = pgTable('members', {
+  clerkUserId: text('clerk_user_id').primaryKey(),
+  seq:         serial('seq').notNull(),
+  joinedAt:    timestamp('joined_at', { withTimezone: true }).default(sql`now()`),
+});
 
 // ─── Workspaces ───────────────────────────────────────────────────────────────
 

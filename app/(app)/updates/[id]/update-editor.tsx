@@ -75,6 +75,17 @@ export default function UpdateEditor({ update }: { update: Update }) {
 
     const res = await fetch(`/api/updates/${update.id}/send`, { method: 'POST' });
     if (!res.ok) {
+      const text = await res.clone().text().catch(() => '');
+      if (res.status === 402 && text === 'FREE_SEND_LIMIT') {
+        setSendError('You’ve used your 1 free send. Upgrade to send more updates.');
+        setSending(false);
+        return;
+      }
+      if (res.status === 402) {
+        setSendError('Upgrade to send updates to your investors.');
+        setSending(false);
+        return;
+      }
       const info = await res.json().catch(() => null);
       const detail = info?.details?.join('; ') || info?.error || 'Send failed. Try again.';
       setSendError(detail);
