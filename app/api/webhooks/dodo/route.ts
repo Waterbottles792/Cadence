@@ -71,10 +71,12 @@ export async function POST(req: Request) {
 
   const event = JSON.parse(raw);
 
-  // Idempotency: insert event id; skip if already processed
+  // Idempotency: Dodo puts the unique message id in the webhook-id header
+  // (Standard Webhooks), not the body.
+  const eventId = req.headers.get('webhook-id') ?? event.event_id ?? event.id;
   const inserted = await db
     .insert(processedWebhooks)
-    .values({ eventId: event.event_id ?? event.id, provider: 'dodo' })
+    .values({ eventId, provider: 'dodo' })
     .onConflictDoNothing()
     .returning();
 
@@ -85,16 +87,18 @@ export async function POST(req: Request) {
 
   switch (event.type) {
     case 'subscription.active':
-    case 'subscription.renewed':
+    case 'subscription.renewed': {
+      const nextBilling = event.data.next_billing_date ? new Date(event.data.next_billing_date) : undefined;
       await setSubscription(clerkUserId, {
         status: 'active',
         dodoSubscriptionId: event.data.subscription_id,
         dodoCustomerId: event.data.customer?.customer_id,
-        currentPeriodEnd: new Date(event.data.next_billing_date),
+        currentPeriodEnd: nextBilling && !isNaN(nextBilling.getTime()) ? nextBilling : undefined,
         plan: event.data.product_id === process.env.DODO_PRODUCT_PRO ? 'pro' : 'solo',
       });
       await syncToClerkMetadata(clerkUserId, event.data.product_id === process.env.DODO_PRODUCT_PRO ? 'pro' : 'solo');
       break;
+    }
 
     case 'subscription.on_hold':
     case 'payment.failed':
