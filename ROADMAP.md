@@ -11,7 +11,7 @@ hand. Foundational for the "connect once" promise.
 - [x] Nicer manual metric entry (prefill last month, show previous value)
 - [x] Show saved metrics for the current period ("Saved" badge)
 - [x] Option A: paste read-only Stripe key → sync MRR + active subscriptions
-- [ ] Option B: Stripe Connect OAuth (customers connect their own Stripe)
+- [x] Option B: Stripe Connect OAuth ("Connect with Stripe" button)
 
 ## 2. Open tracking + analytics
 Track which investors open updates; show real open rates on the dashboard.

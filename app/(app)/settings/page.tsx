@@ -7,9 +7,15 @@ import UserMenu from '@/components/user-menu';
 import StripeConnect from './stripe-connect';
 import Link from 'next/link';
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ stripe?: string }>;
+}) {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
+
+  const { stripe: stripeNotice } = await searchParams;
 
   const workspaceList = await getUserWorkspaces(userId);
   if (workspaceList.length === 0) redirect('/onboarding');
@@ -56,6 +62,7 @@ export default async function SettingsPage() {
             workspaceId={ws.id}
             connected={stripeIntegration?.status === 'active' && !!stripeIntegration?.accessTokenEnc}
             lastSyncedAt={stripeIntegration?.lastSyncedAt ? stripeIntegration.lastSyncedAt.toISOString() : null}
+            notice={stripeNotice === 'connected' ? 'connected' : stripeNotice === 'error' ? 'error' : null}
           />
         </section>
 

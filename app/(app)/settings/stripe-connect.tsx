@@ -7,10 +7,12 @@ export default function StripeConnect({
   workspaceId,
   connected,
   lastSyncedAt,
+  notice = null,
 }: {
   workspaceId: string;
   connected: boolean;
   lastSyncedAt: string | null;
+  notice?: 'connected' | 'error' | null;
 }) {
   const router = useRouter();
   const [apiKey, setApiKey] = useState('');
@@ -111,6 +113,23 @@ export default function StripeConnect({
 
   return (
     <div>
+      {notice === 'error' && (
+        <p className="text-sm text-red-600 mb-3">Couldn&apos;t connect Stripe. Please try again.</p>
+      )}
+
+      <a
+        href={`/api/integrations/stripe/oauth?workspaceId=${workspaceId}`}
+        className="inline-flex items-center justify-center w-full bg-[#635bff] text-white py-2.5 rounded-lg text-sm font-medium hover:bg-[#5249e0] transition"
+      >
+        Connect with Stripe
+      </a>
+
+      <div className="flex items-center gap-3 my-4">
+        <div className="flex-1 h-px bg-gray-100" />
+        <span className="text-xs text-gray-400">or paste a key</span>
+        <div className="flex-1 h-px bg-gray-100" />
+      </div>
+
       <p className="text-sm text-gray-500 mb-3">
         Paste a <strong>read-only restricted key</strong> from Stripe. Cadence will pull your MRR
         and active subscription count into your metrics.
