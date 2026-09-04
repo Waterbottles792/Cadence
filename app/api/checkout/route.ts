@@ -22,18 +22,29 @@ export async function POST(req: Request) {
     return new Response('Invalid plan', { status: 400 });
   }
 
-  // Create a Dodo checkout session via their REST API.
-  // The clerk_user_id in metadata is THE link between payment and user — do not omit it.
-  const res = await fetch('https://api.dodopayments.com/subscriptions', {
+  // Return URL is derived from the app's own origin so it's correct on both
+  // localhost and production without maintaining separate env values.
+  const origin = process.env.APP_URL || new URL(req.url).origin;
+  const returnUrl = `${origin}/checkout/success`;
+
+  // Dodo uses separate hosts for test and live.
+  const dodoBase =
+    process.env.DODO_PAYMENTS_ENVIRONMENT === 'live_mode'
+      ? 'https://live.dodopayments.com'
+      : 'https://test.dodopayments.com';
+
+  // Hosted Checkout Session — the customer enters their billing on Dodo's page
+  // (required for merchant-of-record tax). clerk_user_id in metadata is THE
+  // link between the payment and the user — do not omit it.
+  const res = await fetch(`${dodoBase}/checkouts`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${process.env.DODO_PAYMENTS_API_KEY}`,
     },
     body: JSON.stringify({
-      product_id: productId,
-      payment_link: true,
-      return_url: process.env.DODO_PAYMENTS_RETURN_URL,
+      product_cart: [{ product_id: productId, quantity: 1 }],
+      return_url: returnUrl,
       metadata: { clerk_user_id: userId },
     }),
   });
@@ -41,9 +52,9 @@ export async function POST(req: Request) {
   if (!res.ok) {
     const err = await res.text();
     console.error('Dodo checkout error:', err);
-    return new Response('Checkout failed', { status: 500 });
+    return new Response(`Checkout failed: ${err.slice(0, 400)}`, { status: 500 });
   }
 
   const data = await res.json();
-  return NextResponse.json({ checkoutUrl: data.payment_link });
+  return NextResponse.json({ checkoutUrl: data.checkout_url });
 }

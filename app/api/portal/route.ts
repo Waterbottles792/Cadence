@@ -15,16 +15,24 @@ export async function GET() {
     return redirect('/billing');
   }
 
+  const dodoBase =
+    process.env.DODO_PAYMENTS_ENVIRONMENT === 'live_mode'
+      ? 'https://live.dodopayments.com'
+      : 'https://test.dodopayments.com';
+
   const res = await fetch(
-    `https://api.dodopayments.com/customers/${sub.dodoCustomerId}/portal`,
+    `${dodoBase}/customers/${sub.dodoCustomerId}/customer-portal/session`,
     {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${process.env.DODO_PAYMENTS_API_KEY}` },
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.DODO_PAYMENTS_API_KEY}`,
+      },
     },
   );
 
   if (!res.ok) return redirect('/billing');
 
-  const { url } = await res.json();
-  return redirect(url);
+  const { link } = await res.json();
+  return redirect(link);
 }

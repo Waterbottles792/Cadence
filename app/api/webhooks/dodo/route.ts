@@ -1,18 +1,30 @@
 import { db, subscriptions, processedWebhooks } from '@/lib/db';
 import { eq } from 'drizzle-orm';
 import { clerkClient } from '@clerk/nextjs/server';
+import crypto from 'crypto';
 
-// Dodo doesn't yet have an official Node SDK with verifyWebhookSignature;
-// we verify using the raw HMAC-SHA256 approach from their docs.
-async function verifySignature(payload: string, signature: string | null, secret: string) {
-  if (!signature) throw new Error('Missing signature');
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    'raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'],
-  );
-  const sigBytes = Uint8Array.from(atob(signature), (c) => c.charCodeAt(0));
-  const valid = await crypto.subtle.verify('HMAC', key, sigBytes, encoder.encode(payload));
-  if (!valid) throw new Error('Invalid signature');
+// Dodo signs webhooks using the Standard Webhooks spec: HMAC-SHA256 over
+// "{id}.{timestamp}.{payload}" with the base64-decoded secret (minus whsec_).
+function verifySignature(headers: Headers, payload: string, secret: string) {
+  const id = headers.get('webhook-id');
+  const timestamp = headers.get('webhook-timestamp');
+  const signatureHeader = headers.get('webhook-signature');
+  if (!id || !timestamp || !signatureHeader) throw new Error('Missing webhook headers');
+
+  const signedContent = `${id}.${timestamp}.${payload}`;
+  const secretBytes = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+  const expected = crypto.createHmac('sha256', secretBytes).update(signedContent).digest('base64');
+
+  // Header is a space-separated list of "v1,<base64sig>".
+  const provided = signatureHeader.split(' ').map((s) => s.split(',')[1] ?? s);
+  const ok = provided.some((sig) => {
+    try {
+      return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+    } catch {
+      return false;
+    }
+  });
+  if (!ok) throw new Error('Invalid signature');
 }
 
 async function setSubscription(clerkUserId: string, data: {
@@ -50,10 +62,9 @@ async function syncToClerkMetadata(clerkUserId: string, plan: string | null) {
 
 export async function POST(req: Request) {
   const raw = await req.text();
-  const signature = req.headers.get('webhook-signature');
 
   try {
-    await verifySignature(raw, signature, process.env.DODO_PAYMENTS_WEBHOOK_KEY!);
+    verifySignature(req.headers, raw, process.env.DODO_PAYMENTS_WEBHOOK_KEY!);
   } catch {
     return new Response('Invalid signature', { status: 400 });
   }
