@@ -125,8 +125,8 @@ export default function StripeConnect({
       </a>
 
       <p className="text-xs text-gray-400 mt-2 leading-relaxed">
-        🔒 Read-only access. Cadence can only read your MRR and subscription counts — it can never
-        move money or change anything in your account. Your Stripe stays yours, and you can
+        🔒 Cadence only ever <strong>reads</strong> your MRR and subscription counts — it never
+        creates charges or changes anything in your account. Your data stays yours, and you can
         disconnect anytime.
       </p>
 

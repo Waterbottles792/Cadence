@@ -30,7 +30,9 @@ export async function GET(req: Request) {
   const authorizeUrl = new URL('https://connect.stripe.com/oauth/authorize');
   authorizeUrl.searchParams.set('response_type', 'code');
   authorizeUrl.searchParams.set('client_id', clientId);
-  authorizeUrl.searchParams.set('scope', 'read_only');
+  // Stripe requires read_write for standard OAuth (read_only needs their
+  // approval). We only ever read data — see fetchStripeMetrics.
+  authorizeUrl.searchParams.set('scope', 'read_write');
   authorizeUrl.searchParams.set('redirect_uri', redirectUri);
   authorizeUrl.searchParams.set('state', nonce);
 
