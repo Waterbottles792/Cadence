@@ -64,9 +64,10 @@ export default function ManualMetricForm({
       }
     }
 
-    const period = new Date();
-    period.setDate(1);
-    const periodStr = period.toISOString().split('T')[0];
+    // Use local date parts (not toISOString, which shifts to UTC and can roll
+    // back a day/month in +offset timezones) so the period is always YYYY-MM-01.
+    const now = new Date();
+    const periodStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
 
     await fetch('/api/metrics/manual', {
       method: 'POST',

@@ -24,9 +24,9 @@ export default function NewUpdateForm({
     setGenerating(true);
     setError('');
 
-    const period = new Date();
-    period.setDate(1);
-    const periodStr = period.toISOString().split('T')[0];
+    // Local date parts (avoid toISOString UTC shift in +offset timezones).
+    const now = new Date();
+    const periodStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
 
     const res = await fetch('/api/updates/generate', {
       method: 'POST',
