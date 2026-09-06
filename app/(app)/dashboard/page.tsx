@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getActiveWorkspace } from '@/lib/workspace';
 import { db, updates } from '@/lib/db';
 import { eq, desc } from 'drizzle-orm';
+import { getUpdateStats, formatOpenRate } from '@/lib/deliveries';
 import Link from 'next/link';
 
 export default async function DashboardPage() {
@@ -17,6 +18,9 @@ export default async function DashboardPage() {
     orderBy: [desc(updates.period)],
     limit: 6,
   });
+
+  const sentIds = recentUpdates.filter((u) => u.status === 'sent').map((u) => u.id);
+  const stats = await getUpdateStats(sentIds);
 
   return (
     <div className="max-w-3xl mx-auto py-10 px-4">
@@ -58,15 +62,22 @@ export default async function DashboardPage() {
                     {u.status === 'sent' ? `Sent ${u.sentAt?.toLocaleDateString()}` : 'Draft'}
                   </p>
                 </div>
-                <span
-                  className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                    u.status === 'sent'
-                      ? 'bg-green-50 text-green-700'
-                      : 'bg-yellow-50 text-yellow-700'
-                  }`}
-                >
-                  {u.status}
-                </span>
+                <div className="flex items-center gap-3">
+                  {u.status === 'sent' && stats.get(u.id)!.delivered > 0 && (
+                    <span className="text-xs text-gray-500">
+                      {formatOpenRate(stats.get(u.id)!)} opened
+                    </span>
+                  )}
+                  <span
+                    className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                      u.status === 'sent'
+                        ? 'bg-green-50 text-green-700'
+                        : 'bg-yellow-50 text-yellow-700'
+                    }`}
+                  >
+                    {u.status}
+                  </span>
+                </div>
               </Link>
             </li>
           ))}

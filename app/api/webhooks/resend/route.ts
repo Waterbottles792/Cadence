@@ -1,5 +1,5 @@
 import { db, deliveries } from '@/lib/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { createHmac } from 'crypto';
 
 function verifyResendSignature(payload: string, signature: string | null, secret: string) {
@@ -23,10 +23,12 @@ export async function POST(req: Request) {
   if (event.type === 'email.opened') {
     const resendId = event.data?.email_id as string | undefined;
     if (resendId) {
+      // Opens fire on every view; only stamp the FIRST open so openedAt reflects
+      // when the recipient first read it.
       await db
         .update(deliveries)
         .set({ openedAt: new Date() })
-        .where(eq(deliveries.resendId, resendId));
+        .where(and(eq(deliveries.resendId, resendId), isNull(deliveries.openedAt)));
     }
   }
 
