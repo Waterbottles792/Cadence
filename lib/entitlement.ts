@@ -17,7 +17,13 @@ export type Entitlement = {
 };
 
 // Assigns/returns the user's signup rank. First caller gets the lowest seq.
+// Look up first and only INSERT for genuinely-new users: `serial` advances on
+// every `ON CONFLICT DO NOTHING` even when the row already exists, so an
+// unconditional insert here would burn a seq on every entitlement check and
+// inflate the launch-promo counter far past the real signup count.
 async function ensureRank(userId: string): Promise<number> {
+  const existing = await db.query.members.findFirst({ where: eq(members.clerkUserId, userId) });
+  if (existing) return existing.seq;
   await db.insert(members).values({ clerkUserId: userId }).onConflictDoNothing();
   const m = await db.query.members.findFirst({ where: eq(members.clerkUserId, userId) });
   return m?.seq ?? Number.MAX_SAFE_INTEGER;
@@ -32,9 +38,20 @@ export async function getEntitlement(): Promise<Entitlement> {
   const rank = await ensureRank(userId);
   const discountEligible = rank > FREE_SEATS && rank <= DISCOUNT_SEATS;
 
-  // Local-dev bypass: unlock paid features without a subscription. Non-prod only.
-  if (process.env.NODE_ENV !== 'production' && process.env.DEV_BYPASS_PAYWALL === 'true') {
-    return { active: true, plan: 'pro', earlyAdopter: false, discountEligible, rank };
+  // Local-dev plan simulation (non-prod only). Lets you preview any plan's UI
+  // without a real subscription. DEV_PLAN takes precedence; DEV_BYPASS_PAYWALL=true
+  // is the legacy "everything is Pro" shortcut. Set DEV_PLAN=solo to see the
+  // Solo→Pro upgrade card, =free for the early-adopter tier, or unset both (or
+  // DEV_PLAN=none) to fall through to the real subscription in the DB.
+  if (process.env.NODE_ENV !== 'production') {
+    const devPlan = process.env.DEV_PLAN ?? (process.env.DEV_BYPASS_PAYWALL === 'true' ? 'pro' : null);
+    if (devPlan === 'pro' || devPlan === 'solo') {
+      return { active: true, plan: devPlan, earlyAdopter: false, discountEligible, rank };
+    }
+    if (devPlan === 'free' || devPlan === 'early') {
+      return { active: true, plan: 'early', earlyAdopter: true, discountEligible: false, rank };
+    }
+    // devPlan null / 'none' → fall through to the real subscription lookup below.
   }
 
   const sub = await db.query.subscriptions.findFirst({
