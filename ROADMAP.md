@@ -21,11 +21,23 @@ hand. Foundational for the "connect once" promise.
 - [ ] Brand the Connect consent screen (Connect → Settings → Branding:
       business name, logo, color) so "Connect to Cadence" looks trustworthy
 
-## 2. Open tracking + analytics
+## 2. Open tracking + analytics  ← **DONE (code); needs domain to light up**
 Track which investors open updates; show real open rates on the dashboard.
-The app already says "check back for open rates" but doesn't deliver it yet.
-- [ ] Resend webhook → mark `deliveries.openedAt`
-- [ ] Open-rate summary on the update + dashboard
+- [x] Resend webhook → mark `deliveries.openedAt` (records first open only)
+- [x] Open-rate summary on the update page + dashboard (`lib/deliveries.ts`)
+
+### Email go-live checklist (unlocks real recipients AND open tracking)
+Until a domain is verified, sends use `onboarding@resend.dev`, which ONLY
+delivers to the Resend account owner's email and emits no open events.
+- [ ] Own a domain with DNS access (Vercel URL doesn't count)
+- [ ] Resend → Domains → add `updates.yourdomain.com`; add the SPF / DKIM / MX
+      (+ DMARC) DNS records it shows; wait for "Verified"
+- [ ] Resend domain settings → enable **Open Tracking** (required for open rates)
+- [ ] Resend → Webhooks → add `https://<prod>/api/webhooks/resend`, subscribe to
+      `email.opened` + `email.bounced`; copy the signing secret
+- [ ] Set Vercel + `.env.local`: `EMAIL_FROM_DOMAIN`, `EMAIL_FROM_NAME`,
+      `RESEND_WEBHOOK_SECRET`; redeploy
+- [ ] (nice-to-have) set `replyTo` on sends to the founder's real email
 
 ## 3. Autopilot (cron automation)
 On each workspace's send-day, auto-draft the update and email "your draft is
