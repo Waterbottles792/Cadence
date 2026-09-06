@@ -36,7 +36,13 @@ export default function NewUpdateForm({
 
     if (!res.ok) {
       const msg = await res.text();
-      setError(msg === 'PAYWALL' ? 'Upgrade to generate updates.' : 'Generation failed. Try again.');
+      setError(
+        msg === 'PAYWALL'
+          ? 'Upgrade to generate updates.'
+          : res.status === 429
+            ? msg || 'Please wait a few seconds before generating again.'
+            : 'Generation failed. Try again.',
+      );
       setGenerating(false);
       return;
     }

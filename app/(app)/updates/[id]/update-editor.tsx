@@ -33,7 +33,13 @@ export default function UpdateEditor({ update }: { update: Update }) {
     setRegenerating(false);
     if (!res.ok) {
       const msg = await res.text().catch(() => '');
-      setSendError(msg === 'PAYWALL' ? 'Upgrade to regenerate.' : 'Regeneration failed. Try again.');
+      setSendError(
+        msg === 'PAYWALL'
+          ? 'Upgrade to regenerate.'
+          : res.status === 429
+            ? msg || 'Please wait a few seconds before regenerating.'
+            : 'Regeneration failed. Try again.',
+      );
       return;
     }
     const { bodyHtml } = await res.json();

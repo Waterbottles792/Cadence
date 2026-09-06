@@ -4,6 +4,7 @@ import { eq, and, desc } from 'drizzle-orm';
 import { requirePaid } from '@/lib/entitlement';
 import { generateDraft } from '@/lib/generation';
 import { getLatestPeriodMetrics } from '@/lib/metrics';
+import { generationCooldownRemaining } from '@/lib/rate-limit';
 import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
@@ -22,6 +23,15 @@ export async function POST(req: Request) {
     where: and(eq(workspaces.id, workspaceId), eq(workspaces.clerkUserId, userId)),
   });
   if (!ws) return new Response('Not found', { status: 404 });
+
+  // Throttle AI generations per user so nobody can burn LLM credits by spamming.
+  const wait = await generationCooldownRemaining(userId);
+  if (wait > 0) {
+    return new Response(`Please wait ${Math.ceil(wait / 1000)}s before generating again.`, {
+      status: 429,
+      headers: { 'Retry-After': String(Math.ceil(wait / 1000)) },
+    });
+  }
 
   const periodsMetrics = await getLatestPeriodMetrics(workspaceId, 2);
   const currentMetrics = periodsMetrics[0]?.metrics ?? {};

@@ -4,6 +4,7 @@ import { eq, and, desc } from 'drizzle-orm';
 import { requirePaid } from '@/lib/entitlement';
 import { generateDraft } from '@/lib/generation';
 import { getLatestPeriodMetrics } from '@/lib/metrics';
+import { generationCooldownRemaining } from '@/lib/rate-limit';
 import { NextResponse } from 'next/server';
 
 // Re-runs generation for an existing draft using its saved founder inputs and
@@ -28,6 +29,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
   if (!ws) return new Response('Forbidden', { status: 403 });
   if (update.status === 'sent') return new Response('Already sent', { status: 409 });
+
+  // Throttle AI generations per user so nobody can burn LLM credits by spamming.
+  const wait = await generationCooldownRemaining(userId);
+  if (wait > 0) {
+    return new Response(`Please wait ${Math.ceil(wait / 1000)}s before regenerating.`, {
+      status: 429,
+      headers: { 'Retry-After': String(Math.ceil(wait / 1000)) },
+    });
+  }
 
   const periodsMetrics = await getLatestPeriodMetrics(ws.id, 2);
   const currentMetrics = periodsMetrics[0]?.metrics ?? {};
