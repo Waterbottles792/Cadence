@@ -66,6 +66,37 @@ async function syncToClerkMetadata(clerkUserId: string, plan: string | null) {
   });
 }
 
+function dodoBase() {
+  return process.env.DODO_PAYMENTS_ENVIRONMENT === 'live_mode'
+    ? 'https://live.dodopayments.com'
+    : 'https://test.dodopayments.com';
+}
+
+// The dodo_subscription_id we currently track for a user. Used to ignore events
+// from a superseded subscription (e.g. the old Solo sub after an upgrade to Pro).
+async function trackedSubId(clerkUserId: string) {
+  const row = await db.query.subscriptions.findFirst({ where: eq(subscriptions.clerkUserId, clerkUserId) });
+  return row?.dodoSubscriptionId ?? null;
+}
+
+// Immediately cancel a subscription on Dodo (revokes the mandate). Best-effort:
+// used to drop the old Solo sub once its Pro replacement is active.
+async function cancelDodoSubscription(subscriptionId: string) {
+  try {
+    const res = await fetch(`${dodoBase()}/subscriptions/${subscriptionId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.DODO_PAYMENTS_API_KEY}`,
+      },
+      body: JSON.stringify({ status: 'cancelled' }),
+    });
+    if (!res.ok) console.error('Failed to cancel superseded sub', subscriptionId, await res.text());
+  } catch (e) {
+    console.error('Error cancelling superseded sub', subscriptionId, e);
+  }
+}
+
 export async function POST(req: Request) {
   const raw = await req.text();
 
@@ -94,33 +125,57 @@ export async function POST(req: Request) {
   switch (event.type) {
     case 'subscription.active':
     case 'subscription.renewed': {
+      const isPro = event.data.product_id === process.env.DODO_PRODUCT_PRO;
       const nextBilling = event.data.next_billing_date ? new Date(event.data.next_billing_date) : undefined;
       await setSubscription(clerkUserId, {
         status: 'active',
         dodoSubscriptionId: event.data.subscription_id,
         dodoCustomerId: event.data.customer?.customer_id,
         currentPeriodEnd: nextBilling && !isNaN(nextBilling.getTime()) ? nextBilling : undefined,
-        plan: event.data.product_id === process.env.DODO_PRODUCT_PRO ? 'pro' : 'solo',
+        plan: isPro ? 'pro' : 'solo',
         markStarted: true,
       });
-      await syncToClerkMetadata(clerkUserId, event.data.product_id === process.env.DODO_PRODUCT_PRO ? 'pro' : 'solo');
+      await syncToClerkMetadata(clerkUserId, isPro ? 'pro' : 'solo');
+
+      // Early-upgrade handoff: this Pro sub replaces an old Solo sub. Cancel the
+      // old one so the customer isn't billed for both. (Its own cancelled event
+      // will then be ignored below since it no longer matches the tracked id.)
+      const oldSub = event.data.metadata?.upgrade_from_sub as string | undefined;
+      if (isPro && oldSub && oldSub !== event.data.subscription_id) {
+        await cancelDodoSubscription(oldSub);
+      }
       break;
     }
 
+    // Status-downgrade events must only touch the CURRENTLY tracked sub — an old,
+    // superseded sub (e.g. the Solo sub cancelled during an upgrade) must not
+    // clobber the active Pro row.
     case 'subscription.on_hold':
-    case 'payment.failed':
+    case 'payment.failed': {
+      const evtSub = event.data.subscription_id as string | undefined;
+      const tracked = await trackedSubId(clerkUserId);
+      if (evtSub && tracked && evtSub !== tracked) break;
       await setSubscription(clerkUserId, { status: 'past_due' });
       // TODO Phase 3: send dunning email via Resend
       break;
+    }
 
-    case 'subscription.cancelled':
+    case 'subscription.cancelled': {
+      const evtSub = event.data.subscription_id as string | undefined;
+      const tracked = await trackedSubId(clerkUserId);
+      if (evtSub && tracked && evtSub !== tracked) break;
       await setSubscription(clerkUserId, { status: 'cancelled', cancelAtPeriodEnd: true });
       break;
+    }
 
-    case 'subscription.expired':
+    case 'subscription.expired': {
+      const evtSub = event.data.subscription_id as string | undefined;
+      const tracked = await trackedSubId(clerkUserId);
+      if (evtSub && tracked && evtSub !== tracked) break;
       await setSubscription(clerkUserId, { status: 'expired' });
       await syncToClerkMetadata(clerkUserId, null);
       break;
+    }
   }
 
   return new Response('ok', { status: 200 });
