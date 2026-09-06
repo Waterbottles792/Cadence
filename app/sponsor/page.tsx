@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { SPONSOR_URL } from '@/lib/flags';
 
 const PRESETS = [5, 10, 25, 50];
 
 export default function SponsorPage() {
   const [amount, setAmount] = useState<number | ''>(10);
-  const sponsorBase = process.env.NEXT_PUBLIC_SPONSOR_URL || '';
+  const sponsorBase = SPONSOR_URL;
 
   function handleSponsor() {
     if (!sponsorBase) return;
