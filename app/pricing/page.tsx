@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { auth } from '@clerk/nextjs/server';
+import { BILLING_ENABLED } from '@/lib/flags';
 
 const PLANS = [
   {
@@ -56,7 +57,9 @@ export default async function PricingPage() {
         <div className="text-center mb-12">
           <h1 className="text-3xl font-semibold text-gray-900">Simple pricing</h1>
           <p className="text-gray-500 mt-2 text-sm">
-            Charged in USD. Cancel any time. Powered by Dodo Payments.
+            {BILLING_ENABLED
+              ? 'Charged in USD. Cancel any time. Powered by Dodo Payments.'
+              : 'Paid plans are launching soon. For now, support Cadence via sponsorship 💛'}
           </p>
         </div>
 
@@ -85,30 +88,44 @@ export default async function PricingPage() {
                   </li>
                 ))}
               </ul>
-              <Link
-                href={hrefFor(plan)}
-                className={`text-center py-2.5 rounded-lg text-sm font-medium transition ${
-                  plan.highlight
-                    ? 'bg-gray-900 text-white hover:bg-gray-700'
-                    : 'border border-gray-200 text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                {plan.cta}
-              </Link>
+              {!BILLING_ENABLED && plan.name !== 'Free' ? (
+                <span className="text-center py-2.5 rounded-lg text-sm font-medium border border-gray-200 text-gray-400 cursor-not-allowed">
+                  Not available yet
+                </span>
+              ) : (
+                <Link
+                  href={hrefFor(plan)}
+                  className={`text-center py-2.5 rounded-lg text-sm font-medium transition ${
+                    plan.highlight
+                      ? 'bg-gray-900 text-white hover:bg-gray-700'
+                      : 'border border-gray-200 text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  {plan.cta}
+                </Link>
+              )}
             </div>
           ))}
         </div>
 
-        <p className="text-center text-xs text-gray-400 mt-8">
-          Prices are in USD. The 4% Dodo fee is included in the prices above — no hidden charges.
-        </p>
-        <p className="text-center text-sm text-gray-500 mt-3">
-          <strong className="text-gray-700">On Solo?</strong> Upgrade to Pro within your first 5 days for just the
-          $20 difference. After 5 days, upgrading is the full $39/mo.
-        </p>
+        {BILLING_ENABLED && (
+          <>
+            <p className="text-center text-xs text-gray-400 mt-8">
+              Prices are in USD. The 4% Dodo fee is included in the prices above — no hidden charges.
+            </p>
+            <p className="text-center text-sm text-gray-500 mt-3">
+              <strong className="text-gray-700">On Solo?</strong> Upgrade to Pro within your first 5 days for just the
+              $20 difference. After 5 days, upgrading is the full $39/mo.
+            </p>
+          </>
+        )}
 
-        <div className="mt-12 rounded-2xl border border-gray-100 bg-gray-50 p-6 text-center">
-          <h2 className="text-base font-semibold text-gray-900">Just want to support the project?</h2>
+        <div className={`mt-12 rounded-2xl border p-6 text-center ${
+          BILLING_ENABLED ? 'border-gray-100 bg-gray-50' : 'border-gray-900 bg-gray-50 shadow-md'
+        }`}>
+          <h2 className="text-base font-semibold text-gray-900">
+            {BILLING_ENABLED ? 'Just want to support the project?' : 'Support Cadence today'}
+          </h2>
           <p className="text-sm text-gray-500 mt-1 max-w-md mx-auto">
             Cadence is built and maintained by one indie developer. Sponsor any amount to help
             keep it running and improving.
